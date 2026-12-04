@@ -1,7 +1,7 @@
 import sys, re, json, requests
 from playwright.sync_api import sync_playwright
 
-callback_url = sys.argv[1]
+callback_url = sys.argv[1] if len(sys.argv) > 1 else "none"
 
 MS_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -9,15 +9,30 @@ MS_UA = (
     "Chrome/124.0.0.0 Safari/537.36"
 )
 
+result = {}
 try:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             headless=True,
-            args=["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--lang=de-DE"],
+            args=[
+                "--no-sandbox",
+                "--disable-dev-shm-usage",
+                "--disable-gpu",
+                "--lang=de-DE",
+            ]
         )
-        ctx = browser.new_context(user_agent=MS_UA, locale="de-DE")
-        page = ctx.new_page()
-        page.goto("https://signup.live.com/signup?lic=1&mkt=de-DE", wait_until="networkidle", timeout=30000)
+        browser_ctx = browser.new_context(
+            user_agent=MS_UA,
+            locale="de-DE",
+            viewport={"width": 1280, "height": 800},
+        )
+        page = browser_ctx.new_page()
+
+        page.goto(
+            "https://signup.live.com/signup?lic=1&mkt=de-DE",
+            wait_until="networkidle",
+            timeout=30000,
+        )
 
         try:
             page.wait_for_function(
@@ -27,7 +42,7 @@ try:
         except Exception:
             pass
 
-        config = page.evaluate("""() => {
+        config_data = page.evaluate("""() => {
             const c = window.$Config || {};
             return {
                 sFT:    c.sFT    || c.flowToken || '',
@@ -38,20 +53,28 @@ try:
             };
         }""")
 
-        if not config.get("uaid"):
+        if not config_data.get("uaid"):
             html = page.content()
             m = re.search(r'[?&]uaid=([a-f0-9]{32})', html, re.IGNORECASE)
             if m:
-                config["uaid"] = m.group(1)
+                config_data["uaid"] = m.group(1)
 
-        cookies = {c["name"]: c["value"] for c in ctx.cookies()}
+        raw_cookies = browser_ctx.cookies()
+        cookies = {c["name"]: c["value"] for c in raw_cookies}
         browser.close()
 
-    config["cookies"] = cookies
-    config["ok"] = True
+    config_data["cookies"] = cookies
+    config_data["ok"] = True
+    result = config_data
 
 except Exception as e:
-    config = {"ok": False, "error": str(e)}
+    result = {"ok": False, "error": str(e)}
 
-requests.post(callback_url, json=config, timeout=10)
-print(json.dumps(config, indent=2))
+print(json.dumps(result, indent=2))
+
+# Nur posten wenn callback gesetzt
+if callback_url and callback_url != "none":
+    try:
+        requests.post(callback_url, json=result, timeout=10)
+    except Exception as e:
+        print(f"Callback failed: {e}")

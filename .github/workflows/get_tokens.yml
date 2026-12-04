@@ -4,7 +4,8 @@ on:
     inputs:
       callback_url:
         description: 'URL to POST tokens to'
-        required: true
+        required: false
+        default: ''
 jobs:
   get-tokens:
     runs-on: ubuntu-latest

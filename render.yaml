@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: ms-token-server
+    env: python
+    plan: free
+    buildCommand: pip install -r requirements_server.txt && playwright install chromium --with-deps
+    startCommand: uvicorn token_server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /

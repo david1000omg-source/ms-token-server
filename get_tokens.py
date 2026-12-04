@@ -10,7 +10,7 @@ MS_UA = (
 # ScraperAPI Proxy — umgeht PerimeterX Bot-Detection
 SCRAPERAPI_KEY = "be007ce324af86370ea25d1dca53de0a"
 PROXY = {
-    "server": "http://proxy.scraperapi.com:8001",
+    "server": "http://proxy.scraperapi.com:8080",
     "username": "scraperapi",
     "password": SCRAPERAPI_KEY,
 }

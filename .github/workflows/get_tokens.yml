@@ -1,4 +1,4 @@
-: get-ms-tokens
+name: get-ms-tokens
 on:
   workflow_dispatch:
     inputs:
@@ -9,26 +9,21 @@ on:
 permissions:
   contents: read
   actions: write
-
 jobs:
   get-tokens:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-
       - name: Install dependencies
         run: |
           pip install playwright
           playwright install chromium --with-deps
-
       - name: Get MS tokens
         run: python get_tokens.py
-
       - name: Upload result
         uses: actions/upload-artifact@v4
         with:

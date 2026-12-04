@@ -1,4 +1,4 @@
- json
+import sys, re, json
 from playwright.sync_api import sync_playwright
 
 MS_UA = (
@@ -7,7 +7,7 @@ MS_UA = (
     "Chrome/124.0.0.0 Safari/537.36"
 )
 
-result = {}
+result = {"ok": False, "error": "Script nicht vollständig ausgeführt"}
 try:
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
@@ -68,9 +68,14 @@ try:
 except Exception as e:
     result = {"ok": False, "error": str(e)}
 
-# Als Datei speichern (wird als GitHub Artifact hochgeladen)
+# IMMER JSON schreiben — auch bei Fehler (Artifact-Upload braucht die Datei)
 with open("tokens_result.json", "w") as f:
     json.dump(result, f)
 
-# Auch stdout für debugging
+# Stdout für debugging
 print(json.dumps(result, indent=2))
+
+# Exit 0 erzwingen damit GitHub Job als success gilt
+# (Bot prüft ok:true/false im JSON selbst)
+import sys
+sys.exit(0)

@@ -1,4 +1,4 @@
-name: get-ms-tokens
+: get-ms-tokens
 on:
   workflow_dispatch:
     inputs:
@@ -6,6 +6,10 @@ on:
         description: 'unused'
         required: false
         default: ''
+permissions:
+  contents: read
+  actions: write
+
 jobs:
   get-tokens:
     runs-on: ubuntu-latest

@@ -7,6 +7,14 @@ MS_UA = (
     "Chrome/124.0.0.0 Safari/537.36"
 )
 
+# ScraperAPI Proxy — umgeht PerimeterX Bot-Detection
+SCRAPERAPI_KEY = "be007ce324af86370ea25d1dca53de0a"
+PROXY = {
+    "server": "http://proxy.scraperapi.com:8001",
+    "username": "scraperapi",
+    "password": SCRAPERAPI_KEY,
+}
+
 result = {"ok": False, "error": "Script nicht vollständig ausgeführt"}
 try:
     with sync_playwright() as pw:
@@ -17,7 +25,8 @@ try:
                 "--disable-dev-shm-usage",
                 "--disable-gpu",
                 "--lang=de-DE",
-            ]
+            ],
+            proxy=PROXY,
         )
         browser_ctx = browser.new_context(
             user_agent=MS_UA,

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       callback_url:
-        description: 'URL to POST tokens to'
+        description: 'unused'
         required: false
         default: ''
 jobs:
@@ -11,13 +11,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+
       - name: Install dependencies
         run: |
-          pip install playwright requests
+          pip install playwright
           playwright install chromium --with-deps
+
       - name: Get MS tokens
-        run: python get_tokens.py "${{ github.event.inputs.callback_url }}"
+        run: python get_tokens.py
+
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: tokens
+          path: tokens_result.json
+          retention-days: 1

@@ -1,7 +1,5 @@
-import sys, re, json, requests
+ json
 from playwright.sync_api import sync_playwright
-
-callback_url = sys.argv[1] if len(sys.argv) > 1 else "none"
 
 MS_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -70,11 +68,9 @@ try:
 except Exception as e:
     result = {"ok": False, "error": str(e)}
 
-print(json.dumps(result, indent=2))
+# Als Datei speichern (wird als GitHub Artifact hochgeladen)
+with open("tokens_result.json", "w") as f:
+    json.dump(result, f)
 
-# Nur posten wenn callback gesetzt
-if callback_url and callback_url != "none":
-    try:
-        requests.post(callback_url, json=result, timeout=10)
-    except Exception as e:
-        print(f"Callback failed: {e}")
+# Auch stdout für debugging
+print(json.dumps(result, indent=2))

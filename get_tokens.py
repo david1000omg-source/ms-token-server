@@ -1,90 +1,96 @@
-import sys, re, json
-from playwright.sync_api import sync_playwright
+import sys, re, json, requests
 
-MS_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/124.0.0.0 Safari/537.36"
-)
-
-# ScraperAPI Proxy — umgeht PerimeterX Bot-Detection
 SCRAPERAPI_KEY = "be007ce324af86370ea25d1dca53de0a"
-PROXY = {
-    "server": "http://proxy.scraperapi.com:8080",
-    "username": "scraperapi",
-    "password": SCRAPERAPI_KEY,
-}
 
 result = {"ok": False, "error": "Script nicht vollständig ausgeführt"}
+
 try:
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            headless=True,
-            args=[
-                "--no-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-gpu",
-                "--lang=de-DE",
-            ],
-            proxy=PROXY,
-        )
-        browser_ctx = browser.new_context(
-            user_agent=MS_UA,
-            locale="de-DE",
-            viewport={"width": 1280, "height": 800},
-        )
-        page = browser_ctx.new_page()
+    # ScraperAPI mit render=true — führt JS aus wie ein echter Browser
+    resp = requests.get(
+        "http://api.scraperapi.com/",
+        params={
+            "api_key": SCRAPERAPI_KEY,
+            "url": "https://signup.live.com/signup?lic=1&mkt=de-DE",
+            "render": "true",
+            "country_code": "de",
+            "device_type": "desktop",
+        },
+        timeout=60,
+    )
+    html = resp.text
 
-        page.goto(
-            "https://signup.live.com/signup?lic=1&mkt=de-DE",
-            wait_until="networkidle",
-            timeout=30000,
-        )
+    # sFT aus HTML extrahieren
+    sft = ""
+    for pattern in [
+        r'"sFT"\s*:\s*"([^"]+)"',
+        r"'sFT'\s*:\s*'([^']+)'",
+        r'flowToken["\s]*:["\s]*"([^"]+)"',
+        r'name="i0327"\s+value="([^"]+)"',
+        r'sFT=([^&"\'\\s]+)',
+    ]:
+        m = re.search(pattern, html)
+        if m:
+            sft = m.group(1)
+            break
 
-        try:
-            page.wait_for_function(
-                "() => typeof window.$Config !== 'undefined' && window.$Config.sFT",
-                timeout=12000,
-            )
-        except Exception:
-            pass
+    # canary
+    canary = ""
+    for pattern in [
+        r'"apiCanary"\s*:\s*"([^"]+)"',
+        r"'apiCanary'\s*:\s*'([^']+)'",
+        r'"canary"\s*:\s*"([^"]+)"',
+    ]:
+        m = re.search(pattern, html)
+        if m:
+            canary = m.group(1)
+            break
 
-        config_data = page.evaluate("""() => {
-            const c = window.$Config || {};
-            return {
-                sFT:    c.sFT    || c.flowToken || '',
-                canary: c.apiCanary || '',
-                uaid:   c.uaid   || '',
-                hpgid:  String(c.hpgid  || '200225'),
-                scid:   String(c.scid   || '100118'),
-            };
-        }""")
+    # uaid
+    uaid = ""
+    for pattern in [
+        r'"uaid"\s*:\s*"([a-f0-9]{32})"',
+        r"'uaid'\s*:\s*'([a-f0-9]{32})'",
+        r'[?&]uaid=([a-f0-9]{32})',
+    ]:
+        m = re.search(pattern, html, re.IGNORECASE)
+        if m:
+            uaid = m.group(1)
+            break
 
-        if not config_data.get("uaid"):
-            html = page.content()
-            m = re.search(r'[?&]uaid=([a-f0-9]{32})', html, re.IGNORECASE)
-            if m:
-                config_data["uaid"] = m.group(1)
+    # hpgid / scid
+    hpgid = "200225"
+    m = re.search(r'"hpgid"\s*:\s*(\d+)', html)
+    if m:
+        hpgid = m.group(1)
 
-        raw_cookies = browser_ctx.cookies()
-        cookies = {c["name"]: c["value"] for c in raw_cookies}
-        browser.close()
+    scid = "100118"
+    m = re.search(r'"scid"\s*:\s*(\d+)', html)
+    if m:
+        scid = m.group(1)
 
-    config_data["cookies"] = cookies
-    config_data["ok"] = True
-    result = config_data
+    # Cookies aus Response
+    cookies = dict(resp.cookies)
+
+    result = {
+        "ok": True,
+        "sFT": sft,
+        "canary": canary,
+        "uaid": uaid,
+        "hpgid": hpgid,
+        "scid": scid,
+        "cookies": cookies,
+        "html_len": len(html),
+        "status_code": resp.status_code,
+    }
 
 except Exception as e:
     result = {"ok": False, "error": str(e)}
 
-# IMMER JSON schreiben — auch bei Fehler (Artifact-Upload braucht die Datei)
+# IMMER JSON schreiben
 with open("tokens_result.json", "w") as f:
     json.dump(result, f)
 
-# Stdout für debugging
 print(json.dumps(result, indent=2))
 
-# Exit 0 erzwingen damit GitHub Job als success gilt
-# (Bot prüft ok:true/false im JSON selbst)
 import sys
 sys.exit(0)

@@ -19,18 +19,33 @@ try:
     )
     html = resp.text
 
-    # sFT aus HTML extrahieren
+    # sFT aus HTML extrahieren — viele Patterns weil MS verschiedene Formate nutzt
     sft = ""
     for pattern in [
-        r'"sFT"\s*:\s*"([^"]+)"',
-        r"'sFT'\s*:\s*'([^']+)'",
-        r'flowToken["\s]*:["\s]*"([^"]+)"',
-        r'name="i0327"\s+value="([^"]+)"',
-        r'sFT=([^&"\'\\s]+)',
+        r'"sFT"\s*:\s*"([^"]{10,})"',
+        r"'sFT'\s*:\s*'([^']{10,})'",
+        r'"flowToken"\s*:\s*"([^"]{10,})"',
+        r"'flowToken'\s*:\s*'([^']{10,})'",
+        r'name=["\']i0327["\']\s+value=["\']([^"\']{10,})["\']',
+        r'value=["\']([^"\']{10,})["\']\s+name=["\']i0327["\']',
+        r'sFT["\']?\s*[=:]\s*["\']([^"\'&\s]{10,})',
     ]:
-        m = re.search(pattern, html)
+        m = re.search(pattern, html, re.IGNORECASE)
         if m:
             sft = m.group(1)
+            break
+
+    # ctx aus HTML
+    ctx = ""
+    for pattern in [
+        r'"ctx"\s*:\s*"([^"]{10,})"',
+        r"'ctx'\s*:\s*'([^']{10,})'",
+        r'name=["\']ctx["\']\s+value=["\']([^"\']{10,})["\']',
+        r'value=["\']([^"\']{10,})["\']\s+name=["\']ctx["\']',
+    ]:
+        m = re.search(pattern, html, re.IGNORECASE)
+        if m:
+            ctx = m.group(1)
             break
 
     # canary
@@ -71,16 +86,21 @@ try:
     # Cookies aus Response
     cookies = dict(resp.cookies)
 
+    # Debug: erste 3000 Zeichen HTML für Analyse
+    html_snippet = html[:3000]
+
     result = {
         "ok": True,
         "sFT": sft,
         "canary": canary,
         "uaid": uaid,
+        "ctx": ctx,
         "hpgid": hpgid,
         "scid": scid,
         "cookies": cookies,
         "html_len": len(html),
         "status_code": resp.status_code,
+        "html_snippet": html_snippet,
     }
 
 except Exception as e:
